@@ -1,0 +1,137 @@
+// Data model. See docs/architecture/er-diagram.md for the full target design.
+// Hand-written SQL (CHECK constraints, triggers) lives in the migrations: see ADR 0002.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  COORDINATOR
+  DRIVER
+
+  @@map("user_role")
+}
+
+enum DeliveryStatus {
+  PENDING
+  ASSIGNED
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+  CANCELLED
+
+  @@map("delivery_status")
+}
+
+/// Owner module: users
+model User {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// Always stored lowercase (normalized by the application).
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  fullName      String    @map("full_name")
+  role          UserRole
+  /// Incremented on deactivation or role/branch change to invalidate tokens (ADR 0005).
+  tokenVersion  Int       @default(0) @map("token_version")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+
+  branches            UserBranch[]
+  createdDeliveries   Delivery[]           @relation("DeliveryCreatedBy")
+  driverAssignments   DeliveryAssignment[] @relation("AssignmentDriver")
+  assignmentsAssigned DeliveryAssignment[] @relation("AssignmentAssignedBy")
+
+  @@map("users")
+}
+
+/// Owner module: branches
+model Branch {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  code          String    @unique
+  name          String
+  address       String
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+
+  members    UserBranch[]
+  deliveries Delivery[]
+
+  @@map("branches")
+}
+
+/// Owner module: branches. Membership history: a row is active while ended_at is null.
+model UserBranch {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  assignedAt DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  endedAt    DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  /// A user can be an active member of a branch only once.
+  @@unique([userId, branchId], map: "user_branches_active_uq", where: raw("ended_at IS NULL"))
+  @@index([branchId])
+  @@map("user_branches")
+}
+
+/// Owner module: deliveries
+model Delivery {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  trackingCode       String         @unique @map("tracking_code")
+  originBranchId     String         @map("origin_branch_id") @db.Uuid
+  status             DeliveryStatus @default(PENDING)
+  /// Optimistic locking (ADR 0003).
+  version            Int            @default(0)
+  recipientName      String         @map("recipient_name")
+  destinationAddress String         @map("destination_address")
+  promisedAt         DateTime       @map("promised_at") @db.Timestamptz(3)
+  createdById        String         @map("created_by") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  assignedAt         DateTime?      @map("assigned_at") @db.Timestamptz(3)
+  inTransitAt        DateTime?      @map("in_transit_at") @db.Timestamptz(3)
+  deliveredAt        DateTime?      @map("delivered_at") @db.Timestamptz(3)
+  failedAt           DateTime?      @map("failed_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  failureReason      String?        @map("failure_reason")
+  cancelReason       String?        @map("cancel_reason")
+  attemptCount       Int            @default(0) @map("attempt_count")
+
+  originBranch Branch               @relation(fields: [originBranchId], references: [id])
+  createdBy    User                 @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
+  assignments  DeliveryAssignment[]
+
+  @@index([originBranchId, status])
+  @@index([promisedAt])
+  @@map("deliveries")
+}
+
+/// Owner module: deliveries. Assignment history: a row is active while ended_at is null.
+model DeliveryAssignment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  deliveryId   String    @map("delivery_id") @db.Uuid
+  driverId     String    @map("driver_id") @db.Uuid
+  assignedById String    @map("assigned_by") @db.Uuid
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  delivery   Delivery @relation(fields: [deliveryId], references: [id])
+  driver     User     @relation("AssignmentDriver", fields: [driverId], references: [id])
+  assignedBy User     @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+
+  /// Second barrier against double assignment (ADR 0003).
+  @@unique([deliveryId], map: "delivery_assignments_active_uq", where: raw("ended_at IS NULL"))
+  @@index([driverId], map: "delivery_assignments_active_driver_idx", where: raw("ended_at IS NULL"))
+  @@index([deliveryId])
+  @@map("delivery_assignments")
+}

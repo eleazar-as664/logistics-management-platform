@@ -44,7 +44,7 @@ erDiagram
         uuid id PK
         text tracking_code UK
         uuid origin_branch_id FK
-        delivery_status status "CHECK con valores válidos"
+        delivery_status status "enum de Postgres"
         int version "bloqueo optimista"
         text recipient_name
         text destination_address
@@ -145,9 +145,11 @@ erDiagram
 
 Se escriben a mano en el SQL de la migración ([ADR 0002](../adr/0002-prisma-orm.md)):
 
-- `CHECK (status IN ('PENDING','ASSIGNED','IN_TRANSIT','DELIVERED','FAILED','CANCELLED'))` en `deliveries`.
+- Valores de `status`: los restringe el enum `delivery_status` (no hace falta un `CHECK`).
+- `CHECK` de timestamps: cada estado exige el timestamp de cuando se alcanzó (`deliveries_status_timestamps_chk`).
+- `CHECK (email = lower(email))` en `users`, y periodos válidos (`ended_at >= started_at`) en `delivery_assignments` y `user_branches`.
 - `CHECK (status <> 'FAILED' OR failure_reason IS NOT NULL)` y `CHECK (status <> 'CANCELLED' OR cancel_reason IS NOT NULL)`.
-- `UNIQUE (delivery_id) WHERE ended_at IS NULL` en `delivery_assignments`.
+- `UNIQUE (delivery_id) WHERE ended_at IS NULL` en `delivery_assignments` (declarado en `schema.prisma` con el preview `partialIndexes`, no a mano).
 - `UNIQUE (user_id) WHERE ended_at IS NULL` en `user_branches`, aplicado solo a choferes (vía trigger o índice sobre una columna de rol denormalizada; se decide en el paso 3).
 - `UNIQUE (delivery_id, client_event_id)` en `delivery_events`.
 - `REVOKE UPDATE, DELETE` a `logistics_app` y trigger que rechaza cambios en `audit_log` y `delivery_events` ([ADR 0008](../adr/0008-database-roles.md)).

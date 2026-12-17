@@ -31,26 +31,60 @@ infra/
 
 ## Cómo levantarlo
 
-Requisitos: Node.js 22+, Docker.
+Requisitos: Node.js 24 (`nvm use`), Docker.
 
 ```bash
 cp .env.example .env          # y reemplaza cada "change-me"
 docker compose up -d          # Postgres y Redis, solo en localhost
-npm ci
+npm ci                        # también genera el cliente de Prisma
+npm run db:migrate -w apps/api
+npm run db:seed -w apps/api   # datos ficticios
 npm run dev -w apps/api       # http://localhost:3001/health
 npm run dev -w apps/web       # http://localhost:3000
 ```
 
+### Cuentas de prueba (seed)
+
+Todas usan la contraseña de `SEED_USER_PASSWORD` en tu `.env`.
+
+| Correo                    | Rol         | Sucursal |
+| ------------------------- | ----------- | -------- |
+| `admin@example.test`      | ADMIN       | —        |
+| `coord.cdmx@example.test` | COORDINATOR | CDMX-CEN |
+| `coord.gdl@example.test`  | COORDINATOR | GDL-NTE  |
+| `driver1@example.test`    | DRIVER      | CDMX-CEN |
+| `driver2@example.test`    | DRIVER      | CDMX-CEN |
+| `driver3@example.test`    | DRIVER      | GDL-NTE  |
+
+## API (paso 2)
+
+| Método y ruta                  | Quién                    | Qué hace                                        |
+| ------------------------------ | ------------------------ | ----------------------------------------------- |
+| `POST /auth/login`             | público                  | Devuelve un access token (15 min)               |
+| `GET /auth/me`                 | autenticado              | Usuario actual y sus sucursales                 |
+| `GET /branches/:id/drivers`    | COORDINATOR de esa suc.  | Choferes activos de la sucursal                 |
+| `GET /deliveries`              | autenticado              | Lista filtrada por alcance (sucursal o chofer)  |
+| `GET /deliveries/:id`          | autenticado, con alcance | Detalle; fuera de alcance responde 404          |
+| `POST /deliveries`             | COORDINATOR              | Crea una entrega en una de sus sucursales       |
+| `POST /deliveries/:id/assign`  | COORDINATOR              | Asigna o reasigna; body `{ driverId, version }` |
+| `POST /deliveries/:id/start`   | DRIVER asignado          | Inicia ruta; body `{ version }`                 |
+| `POST /deliveries/:id/deliver` | DRIVER asignado          | Marca entregada; body `{ version }`             |
+
+Todo cambio de estado lleva la `version` que leyó el cliente: si otro la cambió antes, responde `409`.
+
 ## Scripts
 
-| Comando             | Qué hace                       |
-| ------------------- | ------------------------------ |
-| `npm run lint`      | ESLint en todos los workspaces |
-| `npm run typecheck` | TypeScript sin emitir          |
-| `npm test`          | Pruebas unitarias              |
-| `npm run test:e2e`  | Pruebas e2e de la API          |
-| `npm run build`     | Build de producción            |
-| `npm run format`    | Prettier                       |
+| Comando                          | Qué hace                                             |
+| -------------------------------- | ---------------------------------------------------- |
+| `npm run lint`                   | ESLint en todos los workspaces                       |
+| `npm run typecheck`              | TypeScript sin emitir                                |
+| `npm test`                       | Pruebas unitarias                                    |
+| `npm run test:e2e`               | Pruebas e2e contra PostgreSQL real (necesita Docker) |
+| `npm run build`                  | Build de producción                                  |
+| `npm run format`                 | Prettier                                             |
+| `npm run db:migrate -w apps/api` | Crea y aplica migraciones (desarrollo)               |
+| `npm run db:deploy -w apps/api`  | Aplica migraciones pendientes (otros entornos)       |
+| `npm run db:seed -w apps/api`    | Datos ficticios de desarrollo                        |
 
 ## Documentación
 
@@ -67,11 +101,12 @@ npm run dev -w apps/web       # http://localhost:3000
   - [0007 Monorepo con npm workspaces](docs/adr/0007-monorepo-npm-workspaces.md)
   - [0008 Usuarios de base de datos](docs/adr/0008-database-roles.md)
   - [0009 NestJS 12, Vitest y TypeScript 6](docs/adr/0009-nestjs-12-esm-vitest.md)
+  - [0010 Node 24 y scripts de instalación](docs/adr/0010-node-24-and-install-scripts.md)
 
 ## Hoja de ruta
 
 1. ~~Diseño, Docker Compose, CI~~ ✔
-2. Rebanada vertical: login → crear entrega → asignar → entregar → verla en la web
+2. ~~Rebanada vertical: login → crear entrega → asignar → entregar → verla en la web~~ ✔
 3. Auth completo, usuarios y sucursales, matriz e2e de permisos
 4. Entregas y asignación con concurrencia e idempotencia
 5. Tracking, outbox, BullMQ y WebSockets

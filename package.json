@@ -5,7 +5,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -19,5 +19,16 @@
   "devDependencies": {
     "prettier": "^3.10.3",
     "typescript": "~6.0.3"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "@swc/core@1.16.31": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "ssh2": false,
+    "protobufjs": false
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

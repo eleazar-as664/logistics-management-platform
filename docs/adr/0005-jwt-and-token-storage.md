@@ -28,3 +28,11 @@ Opción 3:
 - Un XSS no puede leer el refresh token; un token robado y reusado se detecta.
 - La revocación del access token no es inmediata: tarda como máximo su vida útil, salvo que el guard compare `tokenVersion` contra la BD (decisión a medir en el paso 3).
 - El frontend debe refrescar el access token al recargar la página.
+
+## Actualización (2026-12-16, paso 2): el usuario se carga en cada request
+
+El guard JWT no confía en el contenido del token más allá de `sub` y `tv`: en cada request carga el usuario y sus sucursales activas desde la BD y rechaza el token si el usuario está desactivado o si `token_version` cambió. Así la revocación es inmediata, no al expirar el access token.
+
+- Costo: dos consultas indexadas por request. Con la carga estimada (decenas de requests por segundo en pico) es despreciable; si llegara a pesar, se cachea en Redis con invalidación al cambiar `token_version`.
+- Alternativa descartada: meter rol y sucursales en el JWT. Ahorra las consultas, pero un cambio de sucursal no surtiría efecto hasta 15 minutos después.
+- Paso 2 implementa solo el access token (en memoria en el frontend). Refresh token, cookie, CSRF y rate limiting llegan en el paso 3.

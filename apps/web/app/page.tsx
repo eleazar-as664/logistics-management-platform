@@ -1,11 +1,16 @@
+'use client';
+
+import { DeliveriesBoard } from '@/components/deliveries-board';
+import { LoginForm } from '@/components/login-form';
+import { useSession } from '@/components/session-provider';
+
 export default function HomePage() {
+  const { session } = useSession();
+
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: 640 }}>
+    <main className="container stack">
       <h1>Logistics Management Platform</h1>
-      <p>
-        Esqueleto del frontend. El panel del coordinador y la vista del chofer se construyen en los
-        siguientes pasos.
-      </p>
+      {session ? <DeliveriesBoard /> : <LoginForm />}
     </main>
   );
 }

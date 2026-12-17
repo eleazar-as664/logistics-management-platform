@@ -68,12 +68,12 @@ Una paquetería ficticia con varias sucursales gestiona entregas: los coordinado
 
 | Capa | Tecnología |
 |---|---|
-| Runtime | Node.js LTS (22) |
+| Runtime | Node.js 24 LTS (`.nvmrc`; Prisma 7 y los schematics de Nest exigen 22.22+ o 24.15+) |
 | Lenguaje | TypeScript 6.0 (fijado: typescript-eslint aún no soporta la 7; ADR 0009) |
 | Frontend | Next.js 16 (App Router) + React 19 |
 | Backend | NestJS 12, ESM nativo (`"type": "module"`, imports relativos con `.js`) |
 | Base de datos | PostgreSQL 16 |
-| ORM | Prisma; la versión se fija al instalarlo en el paso 2 (ADR 0002). SQL crudo con `$queryRaw` parametrizado para locks y queries críticas; `$queryRawUnsafe` prohibido |
+| ORM | Prisma 7 (`prisma.config.ts`, generador `prisma-client` en ESM, adaptador `@prisma/adapter-pg`, índices parciales con el preview `partialIndexes`; ADR 0002). SQL crudo con `$queryRaw` parametrizado para locks y queries críticas; `$queryRawUnsafe` prohibido |
 | Caché / colas | Redis 7 + BullMQ |
 | Tiempo real | Socket.IO (gateway de NestJS) con adaptador de Redis |
 | Infraestructura | Docker + Docker Compose |

@@ -8,7 +8,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.e2e-spec.ts'],
-    // e2e suites share real infrastructure (Testcontainers later): run files one at a time.
+    // One PostgreSQL container (Testcontainers) for the whole run; requires Docker.
+    globalSetup: ['test/support/global-setup.ts'],
+    setupFiles: ['test/support/setup-env.ts'],
+    // Files share the database and truncate it: run them one at a time.
     fileParallelism: false,
+    hookTimeout: 120_000,
+    testTimeout: 30_000,
   },
 });

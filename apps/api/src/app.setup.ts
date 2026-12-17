@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ApplicationErrorFilter } from './common/application-error.filter.js';
 
 /**
  * Global configuration shared by main.ts and the e2e tests,
@@ -12,4 +13,5 @@ export function configureApp(app: INestApplication): void {
       transform: true,
     }),
   );
+  app.useGlobalFilters(new ApplicationErrorFilter());
 }

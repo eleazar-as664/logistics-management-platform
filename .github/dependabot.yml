@@ -4,18 +4,56 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Types must match the Node runtime (.nvmrc = 24, ADR 0010). Moving to a new
+      # Node major is a deliberate decision, not a dependency bump.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # Pinned to 6.x until typescript-eslint supports TypeScript 7 (ADR 0009).
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
     groups:
+      # Packages that only work at matching versions are updated together.
+      eslint:
+        patterns: ['eslint', '@eslint/*', 'typescript-eslint', 'eslint-config-next', 'globals']
       nestjs:
         patterns: ['@nestjs/*']
       next-react:
-        patterns: ['next', 'react', 'react-dom', 'eslint-config-next', '@types/react*']
+        patterns: ['next', 'react', 'react-dom', '@types/react', '@types/react-dom']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      testing:
+        patterns:
+          [
+            'vitest',
+            'unplugin-swc',
+            '@swc/core',
+            'supertest',
+            '@types/supertest',
+            'testcontainers',
+            '@testcontainers/*',
+          ]
+      # Everything else: minor and patch updates in a single weekly PR.
+      minor-and-patch:
+        update-types: ['minor', 'patch']
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Postgres and Redis majors change behavior (and Redis 8 changed its license):
+      # they are decided with an ADR, not merged as a routine update.
+      - dependency-name: 'postgres'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'redis'
+        update-types: ['version-update:semver-major']

@@ -30,7 +30,7 @@
     "@swc/core": "^1.16.31",
     "@types/node": "^22.20.8",
     "@types/supertest": "^7.2.1",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "supertest": "^7.3.2",
     "typescript": "~6.0.3",
